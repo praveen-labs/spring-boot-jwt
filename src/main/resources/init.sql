@@ -5,6 +5,13 @@ CREATE TABLE users (
     password VARCHAR(255) NOT NULL
 );
 
+CREATE TABLE app_user (
+    id INT PRIMARY KEY,
+    username VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    password VARCHAR(255) NOT NULL
+);
+
 CREATE TABLE app_user_roles (
     id INT PRIMARY KEY,
     user_id INT,
@@ -18,11 +25,4 @@ CREATE TABLE refresh_tokens (
     token VARCHAR(255) NOT NULL,
     expiration_date DATE NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id)
-);
-
-CREATE TABLE app_user (
-    id INT PRIMARY KEY,
-    username VARCHAR(255) NOT NULL,
-    email VARCHAR(255) NOT NULL,
-    password VARCHAR(255) NOT NULL
 );
