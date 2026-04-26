@@ -16,10 +16,6 @@
 
 *** -->
 
-# If this helped, consider buying me a coffee! ☕️
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/murraco)
-
 # File structure
 
 ```
@@ -460,6 +456,3 @@ If you are upgrading an older fork: replace `javax.*` with `jakarta.*`, migrate 
 - Spread the word
 - Reach out to me directly at <mauriurraco@gmail.com>
 
-# Buy me a coffee to show your support!
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/murraco)
