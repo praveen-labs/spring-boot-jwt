@@ -1,5 +1,6 @@
 package murraco.dto;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -15,6 +16,14 @@ public class UserResponseDTO {
   private String username;
   @Schema
   private String email;
+  @Schema
+  private String name;
+  @Schema
+  private Boolean isActive;
+  @Schema
+  private LocalDateTime createdAt;
+  @Schema
+  private LocalDateTime lastLogin;
   @Schema
   List<AppUserRole> appUserRoles;
 

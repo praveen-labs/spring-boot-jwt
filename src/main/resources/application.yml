@@ -5,6 +5,11 @@ spring:
 security:
   jwt:
     token:
-      # For production, set JWT_SECRET (and optionally JWT_EXPIRE_MS) via environment variables. Do not use the default in production.
+      # For production, set JWT_SECRET (and optionally JWT_ACCESS_EXPIRY and JWT_REFRESH_EXPIRY) via environment variables
       secret-key: ${JWT_SECRET:secret-key}
-      expire-length: ${JWT_EXPIRE_MS:300000} # 5 minutes default; override with JWT_EXPIRE_MS (milliseconds)
+      # Access token expiry: 15 minutes (900000 ms)
+      access-expiry: ${JWT_ACCESS_EXPIRY:900000}
+      # Refresh token expiry: 30 days (2592000000 ms)
+      refresh-expiry: ${JWT_REFRESH_EXPIRY:2592000000}
+      # Legacy field for backward compatibility
+      expire-length: ${JWT_EXPIRE_MS:900000}

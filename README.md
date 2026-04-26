@@ -1,6 +1,19 @@
-# Spring Boot JWT
+# Spring Boot JWT - Production-Ready Auth Microservice
 
 ![](https://img.shields.io/badge/build-success-brightgreen.svg)
+![](https://img.shields.io/badge/version-2.0-brightgreen.svg)
+![](https://img.shields.io/badge/status-production--ready-brightgreen.svg)
+
+## 🎯 What's New in v2.0
+
+✅ **Refresh Token Flow** - Proper token lifecycle management  
+✅ **Microservice Architecture** - Decoupled auth service  
+✅ **API Versioning** - `/auth/*` endpoints for standardized API  
+✅ **Standardized Responses** - Unified `ApiResponse` wrapper  
+✅ **Docker & Docker Compose** - Container-ready deployment  
+✅ **Production Profiles** - Environment-specific configurations  
+✅ **Enhanced Security** - Token revocation & logout support  
+✅ **Comprehensive Documentation** - API docs & deployment guides  
 
 # Stack
 
@@ -8,6 +21,7 @@
 ![](https://img.shields.io/badge/spring_boot_3.5-✓-blue.svg)
 ![](https://img.shields.io/badge/mysql-✓-blue.svg)
 ![](https://img.shields.io/badge/jwt-✓-blue.svg)
+![](https://img.shields.io/badge/docker-✓-blue.svg)
 ![](https://img.shields.io/badge/springdoc_openapi-✓-blue.svg)
 
 <!-- ***
@@ -15,10 +29,6 @@
 <h3 align="center">Please help this repo with a ⭐ or buy me a coffee if you find it useful! :blush:</h3>
 
 *** -->
-
-# If this helped, consider buying me a coffee! ☕️
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/murraco)
 
 # File structure
 
@@ -31,9 +41,13 @@ spring-boot-jwt/
  │       │   └── OpenApiConfig.java
  │       │
  │       ├── controller
- │       │   └── UserController.java
+ │       │   ├── AuthController.java        [NEW] Primary auth endpoints
+ │       │   └── UserController.java        [Legacy]
  │       │
  │       ├── dto
+ │       │   ├── ApiResponse.java           [NEW] Standard response wrapper
+ │       │   ├── AuthResponse.java          [NEW] Auth response with tokens
+ │       │   ├── RefreshTokenRequest.java   [NEW] Refresh token request
  │       │   ├── UserDataDTO.java
  │       │   └── UserResponseDTO.java
  │       │
@@ -42,39 +56,152 @@ spring-boot-jwt/
  │       │   └── GlobalExceptionHandlerController.java
  │       │
  │       ├── model
+ │       │   ├── AppUser.java               [ENHANCED]
  │       │   ├── AppUserRole.java
- │       │   └── AppUser.java
+ │       │   └── RefreshToken.java          [NEW]
  │       │
  │       ├── repository
- │       │   └── UserRepository.java
+ │       │   ├── UserRepository.java
+ │       │   └── RefreshTokenRepository.java [NEW]
  │       │
  │       ├── security
  │       │   ├── JwtTokenFilter.java
- │       │   ├── JwtTokenProvider.java
+ │       │   ├── JwtTokenProvider.java      [ENHANCED]
  │       │   ├── MyUserDetails.java
  │       │   └── WebSecurityConfig.java
  │       │
  │       ├── service
+ │       │   ├── AuthService.java           [NEW] Auth business logic
+ │       │   ├── RefreshTokenService.java   [NEW] Token management
  │       │   └── UserService.java
  │       │
  │       └── JwtAuthServiceApp.java
  │
  ├── src/main/resources/
- │   ├── application.yml        # default profile (dev), JWT placeholders
- │   └── application-dev.yml    # H2, JPA, server.port, H2 console (dev)
+ │   ├── application.yml              # Default profile configuration
+ │   ├── application-dev.yml          # Development profile (H2)
+ │   ├── application-prod.yml         # Production profile (MySQL)
  │
  ├── src/test/java/murraco/controller/
  │   └── UserControllerTest.java
  │
+ ├── .dockerignore
+ ├── .env.example                     [NEW] Environment variables template
  ├── .gitignore
+ ├── API_DOCUMENTATION.md             [NEW] Complete API documentation
+ ├── DEPLOYMENT.md                    [NEW] Production deployment guide
  ├── Dockerfile
+ ├── Dockerfile.prod                  [NEW] Production multi-stage build
+ ├── docker-compose.yml               [NEW] Local development stack
  ├── LICENSE
  ├── mvnw, mvnw.cmd
  ├── README.md
  └── pom.xml
 ```
 
-# Architecture overview
+---
+
+## 🚀 New Endpoints (v2.0)
+
+The service now exposes a clean, RESTful API under `/auth/` prefix:
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/auth/register` | Create new user account |
+| POST | `/auth/login` | Login and get tokens |
+| POST | `/auth/refresh` | Refresh access token |
+| GET | `/auth/me` | Get current user info |
+| POST | `/auth/logout` | Logout (revoke tokens) |
+| POST | `/auth/revoke` | Revoke specific refresh token |
+
+**See [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) for complete endpoint details with examples.**
+
+---
+
+## 🏗️ Architecture Overview (v2.0)
+
+### Service Design
+
+This is a **stateless microservice** designed to be:
+- **Decoupled**: Can be deployed independently
+- **Reusable**: Used by multiple backend services
+- **Scalable**: Horizontal scaling with load balancers
+- **Secure**: Token-based authentication with refresh flow
+
+### New Authentication Flow
+
+```
+┌──────────────┐
+│   Client     │
+└──────────────┘
+       │
+       │ 1. POST /auth/register or /auth/login
+       ▼
+┌──────────────────────────────────────────────┐
+│        Auth Service (This Service)           │
+│  ┌──────────────────────────────────────┐    │
+│  │  1. Validate credentials             │    │
+│  │  2. Create JWT tokens                │    │
+│  │  3. Store refresh token in DB        │    │
+│  │  4. Update last_login                │    │
+│  └──────────────────────────────────────┘    │
+└──────────────────────────────────────────────┘
+       │
+       │ 2. Returns:
+       │    {
+       │      "accessToken": "...",      (15 min)
+       │      "refreshToken": "...",     (30 days)
+       │      "user": {...}
+       │    }
+       ▼
+┌──────────────┐
+│   Client     │ Stores tokens (accessToken in memory, refreshToken in secure storage)
+└──────────────┘
+       │
+       │ 3. USE ACCESS TOKEN:
+       │    Authorization: Bearer <accessToken>
+       │
+       ├──────────────────────────────────────────────────┐
+       │                                                  │
+       ▼                                                  ▼
+    Protected API                                   Auth Service
+    (Car Wash Backend)                             (Token Validation)
+       │                                                  │
+       │ 4. TOKEN EXPIRED? (15 min later)               │
+       │    POST /auth/refresh                           │
+       │    { "refreshToken": "..." }                    │
+       │                                                  │
+       ├──────────────────────────────────────────────────┤
+       │                                                  │
+       │ 5. Returns NEW accessToken + user info          │
+       │                                                  │
+       ▼                                                  ▼
+    Use New                                        Continue session
+    accessToken                                    (refresh token stored in DB)
+```
+
+### Token Lifecycle
+
+**Access Token (JWT)**
+- **Lifespan:** 15 minutes
+- **Usage:** Authenticates API requests
+- **Payload:** Username, roles, token type
+- **Storage:** Memory (client)
+
+**Refresh Token (JWT + DB)**
+- **Lifespan:** 30 days
+- **Usage:** Obtains new access token
+- **Storage:** Database + client (secure storage)
+- **Revocation:** Can be revoked (marked as revoked in DB)
+
+### Logout Mechanism
+
+1. User calls `POST /auth/logout`
+2. All refresh tokens for user are marked as revoked
+3. Client clears access token from memory
+4. Next token refresh attempt fails
+
+---
 
 This is a REST API with **stateless JWT authentication**. The endpoints `/users/signin` and `/users/signup` are public; all other endpoints require a valid JWT in the `Authorization: Bearer <token>` header. Roles `ROLE_ADMIN` and `ROLE_CLIENT` are enforced via `@PreAuthorize` on controller methods.
 
@@ -344,26 +471,108 @@ public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
 # How to use this code?
 
+## 🐳 Quick Start with Docker (Recommended)
+
+### Prerequisites
+- Docker & Docker Compose installed
+
+### Steps
+
+1. **Clone and setup**
+```bash
+git clone <repository>
+cd spring-boot-jwt
+cp .env.example .env
+# Edit .env with your JWT_SECRET and database credentials
+```
+
+2. **Start all services**
+```bash
+docker-compose up -d
+```
+
+3. **Verify services**
+```bash
+docker-compose ps
+docker-compose logs -f app
+```
+
+4. **Test the API**
+```bash
+# Register user
+curl -X POST http://localhost:8080/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "username":"testuser",
+    "email":"test@example.com",
+    "password":"password123",
+    "appUserRoles":["ROLE_CLIENT"]
+  }'
+
+# Login
+curl -X POST 'http://localhost:8080/auth/login?username=testuser&password=password123'
+# Returns: { "accessToken": "...", "refreshToken": "...", ... }
+
+# Access protected endpoint
+curl -X GET http://localhost:8080/auth/me \
+  -H 'Authorization: Bearer <accessToken>'
+```
+
+5. **Access Swagger UI**
+```
+http://localhost:8080/swagger-ui.html
+```
+
+---
+
 ## Configuration
 
 For **production**, set the JWT secret via environment variables. The default `secret-key` in `application.yml` is for local development only and must not be used in production.
 
+## 🚀 Production Deployment
+
+**See [DEPLOYMENT.md](./DEPLOYMENT.md) for comprehensive deployment guide including:**
+- Docker Compose deployment
+- Kubernetes deployment
+- Traditional server deployment
+- Security hardening
+- Database setup
+- SSL/TLS configuration
+- Monitoring and logging
+
+### Quick Environment Variables Reference
+
 | Variable | Description | Default |
 |----------|--------------|---------|
-| `JWT_SECRET` | Secret key used to sign JWT tokens. Use a long, random value (e.g. 256+ bits). | `secret-key` (dev only) |
-| `JWT_EXPIRE_MS` | Token validity in milliseconds. | `300000` (5 minutes) |
+| `JWT_SECRET` | Secret key for signing tokens (256+ bits) | `secret-key` |
+| `JWT_ACCESS_EXPIRY` | Access token validity in ms | `900000` (15 min) |
+| `JWT_REFRESH_EXPIRY` | Refresh token validity in ms | `2592000000` (30 days) |
+| `DB_URL` | Database JDBC URL | (dev: H2 in-memory) |
+| `DB_USER` | Database username | `root` |
+| `DB_PASSWORD` | Database password | `root` |
+| `SPRING_PROFILES_ACTIVE` | Spring profile (dev/prod) | `dev` |
 
-Example: `export JWT_SECRET=your-secure-random-secret` before running the application.
+### Example Production Setup
 
-**Production:** Disable or protect the H2 console and use a real database (e.g. MySQL). The in-memory H2 and open `/h2-console/**` are for development only.
+```bash
+# Generate secure JWT secret
+export JWT_SECRET=$(openssl rand -base64 32)
 
-**Profiles:** The default profile is `dev` (see `application-dev.yml` for H2 and server settings). For production, set `spring.profiles.active=prod` and configure `JWT_SECRET`, database URL, and disable H2 console as needed.
+# Set environment variables
+export SPRING_PROFILES_ACTIVE=prod
+export DB_URL=jdbc:mysql://mysql-host:3306/auth_service_db
+export DB_USER=auth_user
+export DB_PASSWORD=your-secure-password
 
-**Quick start:** After running the app, two demo users exist (created idempotently on startup if missing): `admin` / `admin123456` and `client` / `client123456` (passwords meet validation `@Size(min = 8)`). With profile **`dev`**, the app uses in-memory H2 (see `application-dev.yml`); the schema is recreated on each restart. For MySQL, switch the datasource in `application-dev.yml` (or your prod profile). The H2 console is enabled only in that dev configuration.
+# Run with Docker Compose
+docker-compose up -d
+```
 
-**Docker:** Build and run with `docker build -t spring-boot-jwt .` then `docker run -p 8080:8080 spring-boot-jwt`. For production, pass `-e JWT_SECRET=your-secret`.
+**IMPORTANT**: Never commit `.env` file with production secrets to version control!
 
-## Setup
+---
+
+## Configuration
 
 1. Install **JDK 17 or newer** (LTS recommended, e.g. Temurin 17 or 21) and [Maven](https://maven.apache.org) 3.6.3+, or use the included **`./mvnw`** wrapper
 
@@ -453,13 +662,4 @@ This project targets **Spring Boot 3.5.x** (LTS line; see `spring-boot-starter-p
 
 If you are upgrading an older fork: replace `javax.*` with `jakarta.*`, migrate security configuration to `SecurityFilterChain`, swap Springfox for SpringDoc, upgrade JWT libraries to JJWT 0.12+, and run on **JDK 17+**. See the [Spring Boot 3.0 migration guide](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-3.0-Migration-Guide) and [Spring Security 6.0 migration](https://docs.spring.io/spring-security/reference/migration/index.html).
 
-# Contribution
 
-- Report issues
-- Open pull request with improvements
-- Spread the word
-- Reach out to me directly at <mauriurraco@gmail.com>
-
-# Buy me a coffee to show your support!
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/murraco)

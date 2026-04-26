@@ -1,8 +1,11 @@
 package murraco.exception;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.stream.Collectors;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.boot.web.error.ErrorAttributeOptions;
@@ -10,6 +13,7 @@ import org.springframework.boot.web.servlet.error.DefaultErrorAttributes;
 import org.springframework.boot.web.servlet.error.ErrorAttributes;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -18,6 +22,7 @@ import org.springframework.web.context.request.WebRequest;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import murraco.dto.ApiResponse;
 
 @RestControllerAdvice
 public class GlobalExceptionHandlerController {
@@ -35,28 +40,41 @@ public class GlobalExceptionHandlerController {
   }
 
   @ExceptionHandler(CustomException.class)
-  public void handleCustomException(HttpServletResponse res, CustomException ex) throws IOException {
-    res.sendError(ex.getHttpStatus().value(), ex.getMessage());
+  public ResponseEntity<ApiResponse<Void>> handleCustomException(CustomException ex, HttpServletRequest request) {
+    ApiResponse<Void> response = ApiResponse.error(
+        ex.getHttpStatus().name(),
+        ex.getMessage()
+    );
+    response.setPath(request.getRequestURI());
+    return new ResponseEntity<>(response, ex.getHttpStatus());
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
-  public void handleValidationException(HttpServletResponse res, MethodArgumentNotValidException ex) throws IOException {
+  public ResponseEntity<ApiResponse<Void>> handleValidationException(
+      MethodArgumentNotValidException ex, HttpServletRequest request) {
     String message = ex.getBindingResult().getFieldErrors().stream()
-        .findFirst()
         .map(err -> err.getField() + ": " + err.getDefaultMessage())
-        .orElse("Validation failed");
-    res.sendError(HttpStatus.BAD_REQUEST.value(), message);
+        .collect(Collectors.joining(", "));
+    
+    ApiResponse<Void> response = ApiResponse.error("VALIDATION_ERROR", message);
+    response.setPath(request.getRequestURI());
+    return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
   }
 
   @ExceptionHandler(AccessDeniedException.class)
-  public void handleAccessDeniedException(HttpServletResponse res) throws IOException {
-    res.sendError(HttpStatus.FORBIDDEN.value(), "Access denied");
+  public ResponseEntity<ApiResponse<Void>> handleAccessDeniedException(
+      AccessDeniedException ex, HttpServletRequest request) {
+    ApiResponse<Void> response = ApiResponse.error("ACCESS_DENIED", "Access denied");
+    response.setPath(request.getRequestURI());
+    return new ResponseEntity<>(response, HttpStatus.FORBIDDEN);
   }
 
   @ExceptionHandler(Exception.class)
-  public void handleException(HttpServletResponse res, Exception ex) throws IOException {
+  public ResponseEntity<ApiResponse<Void>> handleException(Exception ex, HttpServletRequest request) {
     log.error("Unhandled exception", ex);
-    res.sendError(HttpStatus.INTERNAL_SERVER_ERROR.value(), "Something went wrong");
+    ApiResponse<Void> response = ApiResponse.error("INTERNAL_SERVER_ERROR", "Something went wrong");
+    response.setPath(request.getRequestURI());
+    return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
 }
