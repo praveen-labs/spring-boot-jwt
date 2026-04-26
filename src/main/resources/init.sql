@@ -16,7 +16,7 @@ CREATE TABLE app_user_roles (
     id INT PRIMARY KEY,
     user_id INT,
     role VARCHAR(255) NOT NULL,
-    FOREIGN KEY (user_id) REFERENCES users(id)
+    FOREIGN KEY (user_id) REFERENCES app_user(id)
 );
 
 CREATE TABLE refresh_tokens (
@@ -24,5 +24,5 @@ CREATE TABLE refresh_tokens (
     user_id INT,
     token VARCHAR(255) NOT NULL,
     expiration_date DATE NOT NULL,
-    FOREIGN KEY (user_id) REFERENCES users(id)
+    FOREIGN KEY (user_id) REFERENCES app_user(id)
 );
